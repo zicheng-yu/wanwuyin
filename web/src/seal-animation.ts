@@ -62,6 +62,6 @@ const pose = (t: number) => {
   // &plain: one fixed caption (name and why it cannot be touched), for montage cuts
   onCaption?.(plain ? `${s.def.label} ｜ ${s.def.why}，${s.def.real}` : [...lines].reverse().find(([at]) => t >= at)![1]);
 };
-  return { duration: T.end, pose, root, objects: { seal: flipG, page: pg },
+  return { duration: T.end, height: Ht, pose, root, objects: { seal: flipG, page: pg },
     dispose() { scene.remove(root); disposeBuilt(root, s.model); } };
 }

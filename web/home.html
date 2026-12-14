@@ -3,57 +3,59 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="万物印：摸不到的世界，一枚一枚握在手里。八枚合影、三种印材、造印机离线体验。" />
-    <title>万物印</title>
+    <meta name="description" content="万物印，一套为视障儿童设计的触觉印章。摸形状、读盲文、拓出自己的一页书。" />
+    <title>万物印 · 可以摸的百科全书</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <style>
-      * { box-sizing: border-box; }
-      body {
-        margin: 0; min-height: 100vh;
-        font-family: "PingFang SC", "Noto Sans SC", "Source Han Sans SC", sans-serif;
-        background: #efe9dd; color: #3d3830;
-      }
-      main { max-width: 40rem; margin: 0 auto; padding: 2.4rem 1.2rem 3rem; }
-      h1 { margin: 0 0 0.45rem; font-size: clamp(2rem, 7vw, 2.8rem); font-weight: 650; letter-spacing: 0.14em; }
-      .lead { margin: 0 0 1.5rem; font-size: 1.05rem; line-height: 1.65; }
-      nav { display: grid; gap: 0.7rem; }
-      a.card {
-        display: block; padding: 0.95rem 1.05rem; text-decoration: none; color: inherit;
-        background: #f7f3ea; border: 1px solid #e2d9c8; border-radius: 14px;
-      }
-      a.card:hover, a.card:focus-visible { border-color: #2c4a41; outline: none; }
-      a.card strong { display: block; font-size: 1.05rem; letter-spacing: 0.04em; }
-      a.card span { display: block; margin-top: 0.22rem; color: #6d655b; font-size: 0.92rem; line-height: 1.45; }
-      .seals { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 1.2rem 0 0; padding: 0; list-style: none; }
-      .seals a {
-        display: inline-block; padding: 0.38rem 0.75rem; color: #315247; text-decoration: none;
-        background: #f7f3ea; border: 1px solid #e2d9c8; border-radius: 999px;
-      }
-      .seals a:hover, .seals a:focus-visible { border-color: #2c4a41; outline: none; }
-      footer { margin-top: 1.6rem; color: #6d655b; font-size: 0.9rem; line-height: 1.6; }
-    </style>
+    <link rel="stylesheet" href="/src/home.css" />
   </head>
   <body>
-    <main>
-      <h1>万物印</h1>
-      <p class="lead">摸不到的世界，一枚一枚握在手里。先认形状，翻过来才有答案，再拓出一页书。</p>
-      <nav aria-label="演示">
-        <a class="card" href="seal.html?view=set"><strong>八枚合影</strong><span>整套印章，和各自拓出来的一页</span></a>
-        <a class="card" href="seal.html?view=set&amp;materials=1"><strong>三种印材</strong><span>同一枚大象印：青铜、玄武岩、木雕</span></a>
-        <a class="card" href="seal.html?view=anim&amp;seal=elephant"><strong>摸、翻面、拓印</strong><span>一枚大象印，从认形状到成页</span></a>
-        <a class="card" href="maker.html"><strong>造印机</strong><span>这里可以摸已经备好的印。在线铸造只在本机后端打开时可用。</span></a>
+    <a href="#shelf" class="skip-link">跳到印章选择</a>
+    <!-- exhibit-header -->
+    <main class="exhibition">
+      <section class="hero" aria-label="万物印触觉印章展">
+        <div class="intro">
+          <p class="eyebrow">触觉印章互动展</p>
+          <h1>可以摸的<br />百科全书<span>。</span></h1>
+          <p class="lead">一套为视障儿童设计的触觉印章。<br />摸形状，读盲文，用铜箔拓出自己的一页书。</p>
+          <div class="hero-actions">
+            <a id="start" class="primary" href="maker.html?offline=1&amp;seal=elephant">开始体验
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg>
+            </a>
+            <button id="tour" type="button" aria-pressed="false" disabled>
+              <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5"/><path d="M11.5 9.5v9L19 14Z"/></svg>
+              <span>自动演示</span>
+            </button>
+          </div>
+        </div>
+        <div class="display">
+          <svg class="contours" viewBox="-360 -340 720 680" aria-hidden="true"></svg>
+          <div class="sculpture">
+            <img id="poster" src="previews/elephant.webp" alt="" />
+            <div id="model" role="img" aria-label="大象印章，可拖动旋转"></div>
+          </div>
+          <div class="hint">
+            <svg viewBox="0 0 32 24" aria-hidden="true"><path d="M9 17C4 16 1 14 1 11c0-4 7-7 15-7s15 3 15 7-7 7-15 7m4-4-4 4 4 4"/></svg>
+            <p id="hint">拖动旋转</p>
+          </div>
+        </div>
+        <a id="plate" href="seal.html?seal=elephant" aria-live="polite">
+          <span class="folio"><b id="number">01</b> / <span id="total">08</span></span>
+          <span class="name" id="name">大象</span>
+          <span id="cells" aria-hidden="true"></span>
+          <span id="measure">身长约 6 米</span>
+          <span class="detail-link">查看三联图 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></span>
+        </a>
+      </section>
+      <nav id="shelf" aria-label="选择展品">
+        <button class="arrow" type="button" id="previous" aria-label="上一枚印章">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>
+        </button>
+        <div id="specimens"></div>
+        <button class="arrow" type="button" id="next" aria-label="下一枚印章">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5 7 7-7 7"/></svg>
+        </button>
       </nav>
-      <ul class="seals" aria-label="单枚印">
-        <li><a href="seal.html?seal=elephant">大象</a></li>
-        <li><a href="seal.html?seal=blue_whale">蓝鲸</a></li>
-        <li><a href="seal.html?seal=trex">霸王龙</a></li>
-        <li><a href="seal.html?seal=shark">大白鲨</a></li>
-        <li><a href="seal.html?seal=ant">蚂蚁</a></li>
-        <li><a href="seal.html?seal=saturn">土星</a></li>
-        <li><a href="seal.html?seal=volcano">火山</a></li>
-        <li><a href="seal.html?seal=yongzhong">甬钟</a></li>
-      </ul>
-      <footer>手机和电脑用同一个链接。合影、单枚印和动画都可以直接打开。</footer>
     </main>
+    <script type="module" src="/src/home.ts"></script>
   </body>
 </html>

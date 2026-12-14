@@ -2,6 +2,7 @@ import { mergeSeals } from "./maker-cache";
 import type { SealDef } from "./seal-geo";
 
 export type Pending = { key: string; id?: string; label: string; why: string; real: string;
+  direct?: { cells: string; submitted?: boolean; taskId?: string; failed?: boolean };
   prompt?: string; photo?: Blob; started: number };
 const COLLECTION = "wanwuyin.collection.v1";
 
@@ -27,6 +28,11 @@ async function pendingStore<T>(mode: IDBTransactionMode, action: (store: IDBObje
 export const savePending = (value: Pending) => pendingStore("readwrite", (store) => store.put(value, "pending"));
 export const loadPending = () => pendingStore<Pending | undefined>("readonly", (store) => store.get("pending"));
 export const clearPending = () => pendingStore("readwrite", (store) => store.delete("pending"));
+
+// Same key space as the pending draft, with separate local GLB records. Signed
+// download URLs are short-lived and must never become part of the catalogue.
+export const saveModel = (path: string, data: ArrayBuffer) => pendingStore("readwrite", store => store.put(data, path));
+export const loadModel = (path: string): Promise<ArrayBuffer> => pendingStore("readonly", store => store.get(path));
 
 export function collection(): SealDef[] {
   try { return mergeSeals(JSON.parse(localStorage.getItem(COLLECTION) ?? "[]")); } catch { return []; }

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { loadModel } from "./maker-store";
 
 // Shared by the seal pages and the maker stage. The slim GLBs use EXT_meshopt_compression.
 const gltfLoader = new GLTFLoader();
@@ -137,11 +138,33 @@ export function rest(obj: THREE.Object3D) {
   obj.position.y -= new THREE.Box3().setFromObject(obj).min.y;
 }
 
+// Align a browser-generated object's longest horizontal axis with the seal.
+// The curated models already have a precomputed yaw in seals.json.
+function modelYaw(model: THREE.Object3D) {
+  const v = new THREE.Vector3();
+  let count = 0, x = 0, z = 0, xx = 0, zz = 0, xz = 0;
+  model.updateMatrixWorld(true);
+  model.traverse(mesh => {
+    if (!(mesh instanceof THREE.Mesh)) return;
+    const points = mesh.geometry.getAttribute("position");
+    for (let i = 0; i < points.count; i++) {
+      v.fromBufferAttribute(points, i).applyMatrix4(mesh.matrixWorld);
+      x += v.x; z += v.z; xx += v.x * v.x; zz += v.z * v.z; xz += v.x * v.z;
+      count++;
+    }
+  });
+  if (!count) return 0;
+  xx -= x * x / count; zz -= z * z / count; xz -= x * z / count;
+  return Math.hypot(xx - zz, 2 * xz) < .113 * (xx + zz) ? 0 : Math.atan2(2 * xz, xx - zz) / 2;
+}
+
 export async function loadSeal(def: SealDef, yawOverride?: number): Promise<Loaded> {
-  const model = (await gltfLoader.loadAsync(def.glb)).scene;
+  const local = def.glb.startsWith("objects/browser_");
+  const model = local ? (await gltfLoader.parseAsync(await loadModel(def.glb), "")).scene
+    : (await gltfLoader.loadAsync(def.glb)).scene;
   // Long things (animals) show their side, on the knob and in the relief alike: def.yaw turns
   // the long axis of the plan view onto x (computed once per model, see seals.json).
-  const yaw = yawOverride ?? def.yaw ?? 0;
+  const yaw = yawOverride ?? def.yaw ?? (local ? modelYaw(model) : 0);
   return { def, model, W: Math.max(4.4, brailleWidth(def.cells) + 0.9), yaw };
 }
 
@@ -159,4 +182,16 @@ export function disposeBuilt(root: THREE.Object3D, model: THREE.Object3D) {
     (Array.isArray(m.material) ? m.material : [m.material]).forEach((mat) => { if (!keptMat.has(mat)) mats.add(mat); });
   } });
   geo.forEach((g) => g.dispose()); mats.forEach((m) => m.dispose());
+}
+
+export function releaseModel(model: THREE.Object3D) {
+  const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>(), textures = new Set<THREE.Texture>();
+  model.traverse((object) => { const mesh = object as THREE.Mesh; if (mesh.isMesh) {
+    geometries.add(mesh.geometry);
+    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      materials.add(material);
+      for (const value of Object.values(material)) if (value instanceof THREE.Texture) textures.add(value);
+    }
+  } });
+  geometries.forEach((g) => g.dispose()); materials.forEach((m) => m.dispose()); textures.forEach((t) => t.dispose());
 }

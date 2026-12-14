@@ -1,0 +1,24 @@
+<header class="masthead">
+  <div class="mast-inner">
+    <a class="wordmark" href="home.html" aria-label="万物印首页"><img src="favicon.svg" width="42" height="42" alt="" />万物印</a>
+    <nav id="main-nav" aria-label="主导航">
+      <a href="home.html" data-section="home">展厅首页</a>
+      <a href="seal.html?view=set" data-section="set">印章图鉴</a>
+      <a href="seal.html?view=set&amp;materials=1" data-section="materials">三种印材</a>
+      <a href="maker.html" data-section="maker">造印工坊</a>
+    </nav>
+    <div class="utility">
+      <a class="saves" href="maker.html#collection">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q5-2 10 1 5-3 10-1V5q-6-2-10 1v14"/></svg>
+        我的印集<span id="collection-count"></span>
+      </a>
+      <button type="button" id="fullscreen" aria-label="进入全屏" title="进入全屏" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg>
+      </button>
+      <button type="button" id="nav-toggle" aria-label="导航菜单" aria-controls="main-nav" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+<script type="module" src="/src/exhibit.ts"></script>

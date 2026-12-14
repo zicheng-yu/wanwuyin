@@ -3,33 +3,40 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>万物印</title>
+    <title>万物印 · 印章图鉴</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <style>
-      html, body { margin: 0; height: 100%; background: #efe9dd; overflow: hidden; font-family: "PingFang SC", sans-serif; color: #4a4338; }
-      canvas { display: block; }
-      #ui { position: fixed; inset: 0; pointer-events: none; }
-      .caps { position: absolute; left: 0; right: 0; bottom: 3.2vh; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
-      .caps b { display: block; font-size: 2.4vh; letter-spacing: 2px; }
-      .caps span { font-size: 1.7vh; opacity: 0.75; }
-      .tag { position: absolute; transform: translate(-50%, 0); text-align: center; white-space: nowrap; font-size: 2.1vh; line-height: 1.25; }
-      .tag b { letter-spacing: 2px; }
-      .tag span { display: block; font-size: 1.5vh; opacity: 0.7; }
-      .head { position: absolute; left: 0; right: 0; top: 4vh; text-align: center; }
-      .head b { display: block; font-size: 4.2vh; letter-spacing: 0.5vh; }
-      .head span { font-size: 2vh; opacity: 0.75; }
-      @media (max-aspect-ratio: 9/10) {
-        .tag { max-width: 42vw; }
-        .tag span { display: none; }
-        .head { top: 8vh; }
-        .head b { font-size: 3vh; }
-        .head span { font-size: 1.6vh; }
-      }
-      #cap { position: absolute; left: 0; right: 0; top: 7vh; text-align: center; font-size: 3.4vh; letter-spacing: 2px; } /* top: a flipped seal's knob hangs into the bottom of the frame */
-    </style>
+    <link rel="stylesheet" href="/src/seal.css" />
   </head>
   <body>
-    <div id="ui"></div>
+    <!-- exhibit-header -->
+    <main>
+      <section id="caption-bar" aria-label="当前展品">
+        <div class="identity">
+          <h1 id="title">万物印</h1>
+          <span id="dots" aria-hidden="true"></span>
+          <span id="description"></span>
+        </div>
+        <div class="controls">
+          <button id="prev-seal" aria-label="上一枚印章" hidden>←</button>
+          <span id="position"></span>
+          <button id="next-seal" aria-label="下一枚印章" hidden>→</button>
+          <button id="reset-view" type="button" hidden>复位视角</button>
+          <button id="pause" type="button" hidden>暂停</button>
+          <a id="alternate" class="outline" hidden></a>
+          <a id="make" class="primary" href="maker.html?offline=1">亲手拓印 <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+      <div id="viewport">
+        <div id="ui"></div>
+        <p id="loading" role="status">正在布展…</p>
+      </div>
+      <section id="steps" aria-label="从印钮到拓片" hidden>
+        <div><h2><span>01</span>摸印钮</h2><p>先摸立体轮廓，猜猜它是什么</p></div>
+        <div><h2><span>02</span>翻印面</h2><p>沿着浮雕，读出盲文写的名字</p></div>
+        <div><h2><span>03</span>拓成一页</h2><p>铺上铜箔，拓出自己的一页书</p></div>
+      </section>
+      <p id="cap" hidden></p>
+    </main>
     <script type="module" src="/src/seal.ts"></script>
   </body>
 </html>

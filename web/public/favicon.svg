@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#ff5b0a"/><rect x="7" y="7" width="50" height="50" rx="3" fill="none" stroke="#fff" stroke-width="2"/><text x="32" y="45" text-anchor="middle" font-family="sans-serif" font-size="39" fill="#fff">印</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <path fill="#ac3724" d="M3 2Q13 0 21 1L42 1Q47 2 47 7L46 43Q45 47 40 47L6 46Q1 46 1 41L1.5 7Q1 4 3 2Z"/>
+  <g fill="none" stroke="#fff7e8" stroke-linejoin="round">
+    <path stroke-width="1.6" d="M5.5 6L42 5.5L41.5 42L5 41Z"/>
+    <path stroke-width="3.2" d="M21 10L11 14V34L21 30M11 23L20 20M25 39V12H36V31H30"/>
+  </g>
+</svg>

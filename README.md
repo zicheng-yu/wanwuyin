@@ -27,6 +27,14 @@
 - **实物打印可选**：评审主要看渲染、视频和现场生成。不追求严谨，优先创意和新颖。
 - **现有的图和片子只做过数值检查**（物体不出框、标签不压物体），观感还没有人审过。
 
+## 现场展厅
+
+![万物印展厅首页](docs/media/exhibition-home.jpg)
+
+打开[展厅](https://wanwuyin.zhangyitian.com/)后，点击右上角全屏按钮。左右键切换展品，拖动印章旋转。无人操作时可直接打开[从大白鲨开始的循环演示](https://wanwuyin.zhangyitian.com/?tour=1&seal=shark)。点击「开始体验」进入对应印章的翻面、拓印与收藏流程。
+
+[造印工坊](https://wanwuyin.zhangyitian.com/maker.html)可直接填写国内站 Aholo Lux3D API Key。静态版用浏览器直连 Aholo，按次确认生成，离开页面即清除密钥。预置八枚印章不需要 Key。部署与断网准备见[展厅使用说明](docs/静态演示.md)，生成和恢复见[造印机使用说明](docs/造印机使用.md)。
+
 ## 快速开始（只看网页）
 
 ```bash
@@ -37,7 +45,8 @@ npx vite --port 5199
 
 | 地址 | 内容 |
 |---|---|
-| http://localhost:5199/maker.html | 造印工作台：文字 / 照片、翻面拓印、收藏、离线体验 |
+| http://localhost:5199/ | 互动展厅和自动演示 |
+| http://localhost:5199/maker.html | 造印工坊：文字 / 照片、翻面拓印、收藏、离线体验 |
 | http://localhost:5199/seal.html?seal=elephant | 三联图：印钮 / 印面 / 拓出来的一页（可拖动视角） |
 | http://localhost:5199/seal.html?view=set | 整套合影 |
 | http://localhost:5199/seal.html?view=set&materials=1 | 同一枚大象印的青铜、玄武岩、木雕三材合影 |
@@ -45,7 +54,7 @@ npx vite --port 5199
 
 `seal=` 可换成 `web/public/seals.json` 里的名字：elephant、blue_whale、trex、shark、ant、saturn、volcano、yongzhong。
 
-本地入口仍是 `index.html`（万物有声）。静态演示的落地页在开发时是 http://localhost:5199/home.html ，构建后变成站点首页。部署说明、模型体积和 dist 里不带万物有声数据的原因见 [docs/静态演示.md](docs/静态演示.md)。
+开发时 `/` 与 `home.html` 都打开万物印。万物有声仍可通过 `/index.html` 访问。部署说明、模型体积和 dist 里不带万物有声数据的原因见 [docs/静态演示.md](docs/静态演示.md)。
 
 ## 目录
 
