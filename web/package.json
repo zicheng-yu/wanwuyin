@@ -7,9 +7,11 @@
     "build": "tsc --noEmit && vite build && node tools/check-dist.mjs",
     "preview": "vite preview",
     "test:maker": "node --test tools/test-maker.mjs",
+    "check:exhibition": "node tools/check-exhibition.mjs",
     "check:maker": "node tools/check-maker.mjs"
   },
   "dependencies": {
+    "js-md5": "0.8.3",
     "three": "^0.187.0"
   },
   "devDependencies": {

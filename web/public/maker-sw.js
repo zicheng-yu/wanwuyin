@@ -1,5 +1,5 @@
 /* App shell and chosen models only. API responses and credentials are never cached. */
-const CACHE = "wanwuyin-maker-v3";
+const CACHE = "wanwuyin-maker-v4";
 // Development pages import Vite's HMR client. Keep its local module API available
 // offline without opening a websocket; production bundles never request this.
 const OFFLINE_DEV_CLIENT = `
@@ -17,7 +17,8 @@ const allowed = (url) => {
   const u = new URL(url, self.registration.scope);
   return u.origin === self.location.origin && !u.pathname.startsWith("/api/")
     && !u.pathname.split("/").some((part) => part.startsWith(".") && part !== ".vite")
-    && (/\.(html|m?js|ts|css|json|glb|svg|woff2?)$/.test(u.pathname) || u.pathname === "/@vite/client" || u.pathname.startsWith("/@id/"));
+    && (/\.(html|m?js|ts|css|json|glb|svg|webp|ctb\.gz|woff2?)$/.test(u.pathname) || u.pathname === "/@vite/client"
+        || u.pathname.startsWith("/@id/") || u.pathname === new URL(self.registration.scope).pathname);
 };
 self.addEventListener("install", (event) => event.waitUntil((async () => {
   const cache = await caches.open(CACHE);
@@ -51,6 +52,12 @@ self.addEventListener("fetch", (event) => {
       // identical even when a module request supplies an Origin header.
       const saved = await cache.match(request, { ignoreSearch: true, ignoreVary: true });
       if (saved) return saved;
+      if (request.mode === "navigate" && new URL(request.url).pathname === new URL(self.registration.scope).pathname) {
+        for (const path of ["home.html", "index.html"]) {
+          const home = await cache.match(new URL(path, self.registration.scope), { ignoreVary: true });
+          if (home) return home;
+        }
+      }
       if (request.mode === "navigate" && new URL(request.url).pathname.endsWith("maker.html")) {
         const shell = await cache.match(new URL("maker.html", self.registration.scope)); if (shell) return shell;
       }
@@ -63,7 +70,7 @@ function dependencies(text, url, type) {
   const urls = [];
   text = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   for (const match of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\b(?:src|href)\s*=\s*)["']([^"']+)["']/g)) {
-    if (type.includes("javascript") && !/^[./]/.test(match[1])) continue;
+    if (type.includes("javascript") && (!/^[./]/.test(match[1]) || /^(src|href)/.test(match[0]))) continue;
     try { const next = new URL(match[1], url); next.hash = ""; if (allowed(next.href)) urls.push(next.href); } catch { /* not a URL */ }
   }
   return urls;

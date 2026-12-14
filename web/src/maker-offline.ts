@@ -1,5 +1,8 @@
 import type { CacheEntry } from "./maker-cache";
 import type { SealDef } from "./seal-geo";
+import { elephantMaterials } from "./seal-materials";
+
+declare const __WANWUYIN_STATIC__: boolean;
 
 async function worker(): Promise<ServiceWorker> {
   if (!("serviceWorker" in navigator)) throw new Error("这个浏览器暂不支持保存离线体验，请使用较新的浏览器。");
@@ -31,13 +34,17 @@ export async function prepareOffline(defs: SealDef[], entries: CacheEntry[], pro
   const target = await worker();
   const names = entries.filter((e) => e.offline).map((e) => e.name);
   const models = defs.filter((d) => names.includes(d.name)).map((d) => d.glb);
-  if (models.length < 3) throw new Error("三枚离线印还没加载齐，请联网刷新后重试。");
+  if (!names.length || models.length !== names.length) throw new Error("离线印章还没加载齐，请联网刷新后重试。");
+  const previews = names.map(name => `previews/${name}.webp`);
+  const materials = elephantMaterials.map(m => `objects/${m.name}/model.glb`);
+  const home = typeof __WANWUYIN_STATIC__ !== "undefined" && __WANWUYIN_STATIC__ ? "index.html" : "home.html";
   const resources = (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
     .filter((entry) => !entry.responseStatus || entry.responseStatus >= 200 && entry.responseStatus < 300)
     .map((e) => e.name).filter((u) => {
     const url = new URL(u, location.href); return url.origin === location.origin && !url.pathname.startsWith("/api/");
   });
-  const urls = [...new Set(["maker.html", "seal.html", "seals.json", "seal-cache.json", ...models, ...resources])]
+  const urls = [...new Set([home, "maker.html", "seal.html", "seals.json", "seal-cache.json", "paper.svg", "braille/zhcn-cbs.ctb.gz",
+    ...previews, ...models, ...materials, ...resources])]
     .map((url) => new URL(url, location.href).href);
   return message(target, { type: "PREPARE_OFFLINE", urls }, progress);
 }

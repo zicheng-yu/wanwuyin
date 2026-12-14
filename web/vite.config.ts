@@ -3,19 +3,46 @@ import { join, relative } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
 // Dev keeps every page, including 万物有声, at the site root.
-// Production is the GitHub Pages project site: https://zicheng-yu.github.io/wanwuyin/
+// Relative assets work at the exhibition domain root and under /wanwuyin/.
 export default defineConfig(({ mode }) => ({
-  base: mode === "production" ? "/wanwuyin/" : "/",
+  base: mode === "production" ? "./" : "/",
   define: { __WANWUYIN_STATIC__: JSON.stringify(mode === "production") },
   server: {
     proxy: { "/api": "http://127.0.0.1:8000" },
   },
-  plugins: [pruneListenAssets()],
+  plugins: [exhibition(), pruneListenAssets()],
   build: {
     rolldownOptions: { input: { index: "home.html", seal: "seal.html", maker: "maker.html" } },
     chunkSizeWarningLimit: 900,
   },
 }));
+
+/** Share one accessible header across the three exhibition entry points. */
+function exhibition(): Plugin {
+  let root: string;
+  return {
+    name: "wanwuyin-exhibition",
+    configResolved(config) { root = config.root; },
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        // The legacy sound sandbox is still available at /index.html.
+        if (req.url === "/" || req.url?.startsWith("/?tour=") || req.url?.startsWith("/?seal=")) {
+          req.url = "/home.html" + req.url.slice(1);
+        }
+        next();
+      });
+    },
+    transformIndexHtml: {
+      order: "pre",
+      handler(html, ctx) {
+        if (!html.includes("<!-- exhibit-header -->")) return;
+        const header = readFileSync(join(root, "src/header.html"), "utf8")
+          .replaceAll("home.html", ctx.server ? "home.html" : "index.html");
+        return html.replace("<!-- exhibit-header -->", header);
+      },
+    },
+  };
+}
 
 /** GLBs the seal and maker pages actually request. Listen-only files are not in this set. */
 function referencedGlbs(root: string): Set<string> {

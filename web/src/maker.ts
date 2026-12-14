@@ -1,3 +1,4 @@
+import { generate, LuxError, ModelDownloadError, storeGlb } from "./lux3d";
 import { cachedSeal, loadCatalog, mergeSeals, normalizeLabel, validSeal, type CacheEntry } from "./maker-cache";
 import { clearPending, collect, collection, loadPending, savePending, type Pending } from "./maker-store";
 import { offlineReady, prepareOffline } from "./maker-offline";
@@ -27,12 +28,9 @@ let requestController: AbortController | undefined, photoURL = "", announced = "
 let selectedPhoto: Blob | undefined;
 let elapsedStart = 0, elapsedBase = 0, isWaiting = false;
 declare const __WANWUYIN_STATIC__: boolean;
-const staticDemo = __WANWUYIN_STATIC__;
-toggle.checked = staticDemo || new URLSearchParams(location.search).get("offline") === "1";
-if (staticDemo) {
-  const note = document.querySelector(".flow-card p");
-  if (note) note.textContent = "这是静态演示。线上不连接造印机，请直接摸已经备好的印。在线铸造只在本机后端打开时可用。";
-}
+const staticDemo = typeof __WANWUYIN_STATIC__ !== "undefined" && __WANWUYIN_STATIC__;
+const params = new URLSearchParams(location.search);
+toggle.checked = params.has("offline") ? params.get("offline") === "1" : staticDemo;
 const offline = () => toggle.checked || !navigator.onLine;
 const say = (text: string) => { if (announced !== text) { live.textContent = text; announced = text; } };
 const error = (text: string, action?: () => void, label = "继续查询这枚印") => {
@@ -42,16 +40,45 @@ const error = (text: string, action?: () => void, label = "继续查询这枚印
 const clearError = () => { $("message").hidden = true; retry.hidden = true; retryAction = undefined; };
 retry.addEventListener("click", () => retryAction?.());
 
-function modeCards() {
-  $("mode-text").setAttribute("aria-pressed", String(!offline() && mode === "text"));
-  $("mode-photo").setAttribute("aria-pressed", String(!offline() && mode === "photo"));
-  $("mode-offline").setAttribute("aria-pressed", String(offline()));
+// No key in a draft, URL or storage. The host never receives a visitor's key.
+const dialog = $<HTMLDialogElement>("key-dialog"), keyField = $<HTMLInputElement>("lux3d-key");
+let temporaryKey = "";
+function forgetKey() {
+  temporaryKey = keyField.value = "";
+  $("key-state").textContent = "设置";
 }
-function flow(index: number) {
-  for (const item of document.querySelectorAll<HTMLElement>("[data-flow]")) {
-    if (item.dataset.flow === String(index)) item.setAttribute("aria-current", "step"); else item.removeAttribute("aria-current");
+window.addEventListener("pagehide", forgetKey);
+$("open-key").addEventListener("click", () => {
+  $("key-message").textContent = window.isSecureContext ? "" : "请在 HTTPS 或 localhost 下使用临时密钥。";
+  keyField.disabled = !window.isSecureContext;
+  keyField.value = "";
+  dialog.showModal();
+  keyField.focus();
+});
+$("cancel-key").addEventListener("click", () => dialog.close());
+$("clear-key").addEventListener("click", () => {
+  forgetKey(); dialog.close();
+  toggle.checked = true; availability();
+});
+dialog.addEventListener("close", () => { keyField.value = ""; });
+
+const applyKey = $<HTMLButtonElement>("apply-key");
+applyKey.addEventListener("click", () => {
+  const value = keyField.value.trim();
+  if (!window.isSecureContext) return;
+  if (!/^[!-~]{1,512}$/.test(value)) {
+    $("key-message").textContent = "请输入有效的 API Key。";
+    keyField.focus(); return;
   }
-}
+  temporaryKey = value;
+  $("key-state").textContent = "已填写 · 管理";
+  dialog.close();
+  toggle.checked = false;
+  clearError(); availability();
+  if (!pending) (mode === "text" ? prompt : photo).focus();
+});
+keyField.addEventListener("keydown", e => { if (e.key === "Enter") applyKey.click(); });
+
 function theme(value: "light" | "dark") {
   document.documentElement.dataset.theme = value;
   $("theme-light").setAttribute("aria-pressed", String(value === "light"));
@@ -72,14 +99,10 @@ function inputMode(next: "text" | "photo", focus = false) {
   textTab.tabIndex = next === "text" ? 0 : -1; photoTab.tabIndex = next === "photo" ? 0 : -1;
   $("text-panel").hidden = next !== "text"; $("photo-panel").hidden = next !== "photo";
   prompt.required = next === "text"; photo.required = next === "photo" && !selectedPhoto;
-  modeCards();
   if (focus) (next === "text" ? textTab : photoTab).focus();
 }
 textTab.addEventListener("click", () => inputMode("text"));
 photoTab.addEventListener("click", () => inputMode("photo"));
-$("mode-text").addEventListener("click", () => { toggle.checked = false; inputMode("text"); availability(); prompt.focus(); });
-$("mode-photo").addEventListener("click", () => { toggle.checked = false; inputMode("photo"); availability(); photo.focus(); });
-$("mode-offline").addEventListener("click", () => { toggle.checked = true; if (!pending) inputMode("text"); availability(); });
 for (const tab of [textTab, photoTab]) tab.addEventListener("keydown", (event) => {
   if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
     event.preventDefault(); inputMode(event.key === "Home" ? "text" : event.key === "End" ? "photo" : mode === "text" ? "photo" : "text", true);
@@ -122,7 +145,7 @@ materialChoice.addEventListener("change", () => {
 });
 
 function refreshMaterialChoice() {
-  $("material-tools").hidden = offline() || !current || (current.name !== "elephant" && !materialName(current));
+  $("material-tools").hidden = !current || (current.name !== "elephant" && !materialName(current));
   materialChoice.value = current?.name ?? "elephant";
   materialChoice.disabled = moving;
 }
@@ -131,26 +154,32 @@ function refreshForm() {
   $("photo-example").hidden = offline();
   refreshMaterialChoice();
   fields.disabled = Boolean(pending);
-  $<HTMLButtonElement>("mode-text").disabled = Boolean(pending);
-  $<HTMLButtonElement>("mode-photo").disabled = Boolean(pending);
-  modeCards();
-  submit.querySelector("span")!.textContent = offline() ? "摸摸已备好的印" : "铸成我的印";
+  document.body.classList.toggle("prepared", offline());
+  $("input-tabs").hidden = offline();
+  name.required = !offline();
+  $<HTMLButtonElement>("open-key").disabled = Boolean(pending && !pending.direct);
+  $("leave-task").hidden = !pending?.direct || isWaiting;
+  submit.querySelector("span")!.textContent = offline() ? "查找印章" : "铸成我的印";
+  prompt.placeholder = offline() ? "试试蓝鲸、鲨鱼或恐龙" : "我想摸摸长颈鹿……";
   $("submit-hint").textContent = offline()
-    ? "现在是离线体验。试试大象、蓝鲸、甬钟，或选择下面已备好的印。"
-    : "新的印，通常需要 1–4 分钟。已备好的，可以立刻摸一摸。";
+    ? "取消勾选「仅用现有印章」，可用文字或照片造印。"
+    : "使用 Aholo Lux3D 生成新印约需 1–4 分钟，消耗账号积分。";
 }
 
 function refreshActions() {
   refreshMaterialChoice();
-  touch.disabled = !ready || moving; flip.disabled = !ready || moving; rub.disabled = !ready || moving || !flip.classList.contains("is-current");
-  for (const id of ["turn-left", "turn-right", "zoom-in", "zoom-out"]) $<HTMLButtonElement>(id).disabled = !ready || moving;
+  touch.disabled = !stage || !ready || moving; flip.disabled = !stage || !ready || moving; rub.disabled = !stage || !ready || moving || !flip.classList.contains("is-current");
+  for (const id of ["turn-left", "turn-right", "zoom-in", "zoom-out"]) $<HTMLButtonElement>(id).disabled = !stage || !ready || moving;
   const saved = current && collection().some((s) => s.name === current!.name);
   collectButton.disabled = !ready || Boolean(saved);
   collectButton.textContent = saved ? "已放进印集 ✓" : "＋ 放进我的印集";
 }
 
 function step(button: HTMLButtonElement) {
-  for (const b of [touch, flip, rub]) b.classList.toggle("is-current", b === button);
+  for (const b of [touch, flip, rub]) {
+    b.classList.toggle("is-current", b === button);
+    b.setAttribute("aria-pressed", String(b === button));
+  }
 }
 
 async function showSeal(def: SealDef, source: "cache" | "online" = "cache", land = false) {
@@ -158,7 +187,9 @@ async function showSeal(def: SealDef, source: "cache" | "online" = "cache", land
   current = def; ready = false; moving = false; refreshActions(); step(touch);
   badge.textContent = source === "cache" ? "已备好的印" : "刚铸好的印";
   badge.dataset.source = source;
-  $("result-kind").textContent = source === "cache" ? "用已备好的印，先摸摸它的世界" : "新的世界，已经来到你的桌上";
+  for (const pick of $("quick-picks").querySelectorAll("button")) {
+    pick.setAttribute("aria-pressed", String(pick.dataset.seal === def.name));
+  }
   $("result-label").textContent = displayName(def);
   $("result-story").textContent = `${def.why} · ${def.real}`;
   $("result-braille").textContent = def.cells;
@@ -168,7 +199,7 @@ async function showSeal(def: SealDef, source: "cache" | "online" = "cache", land
     const shown = await stage?.show(def, land);
     if (shown === false) return;
     if (ticket !== selection) return;
-    ready = true; flow(0); caption.textContent = "先认一认形状，再翻过来读它的名字。";
+    ready = true; caption.textContent = stage ? "拖动旋转印章，翻面读出它的名字。" : "当前浏览器无法显示三维模型。";
     refreshActions(); say(`${displayName(def)}的印已经放好。${source === "cache" ? "这是已准备好的印章。" : ""}可以翻面读名字，再拓出一页书。`);
   } catch {
     if (ticket !== selection) return;
@@ -183,7 +214,7 @@ async function animate(button: HTMLButtonElement, from: number, to: number, text
   moving = true; refreshActions();
   await stage?.play(from, to);
   if (ticket !== selection) return;
-  moving = false; step(button); flow(button === touch ? 0 : button === flip ? 2 : 3); refreshActions(); say(text);
+  moving = false; step(button); refreshActions(); say(text);
 }
 touch.addEventListener("click", () => { void animate(touch, 0, 2.3, "印章已转回正面，可以认形状。"); });
 flip.addEventListener("click", () => { void animate(flip, 2.4, 4.2, `印面上写着${current?.label}，还有它的轮廓浮雕。现在可以拓一页书。`); });
@@ -194,6 +225,8 @@ $("zoom-in").addEventListener("click", () => stage?.zoom(0.9)); $("zoom-out").ad
 function renderCollection() {
   const all = collection();
   $("collection-count").textContent = String(all.length);
+  $("collection-count").parentElement!.classList.toggle("has-items", all.length > 0);
+  $("collection-link").hidden = !all.length;
   $("collection-empty").hidden = all.length > 0;
   const grid = $("collection-grid"); grid.replaceChildren();
   for (const seal of all) {
@@ -217,8 +250,8 @@ function taskUI(job: Pick<Job, "status" | "elapsedSeconds" | "estimatedSeconds" 
   status.hidden = false;
   elapsedStart = Date.now(); elapsedBase = job.elapsedSeconds;
   isWaiting = !["completed", "failed"].includes(job.status);
-  flow(isWaiting ? 1 : 0);
   $("busy-track").hidden = !isWaiting;
+  $("leave-task").hidden = isWaiting || !pending?.direct;
   const titles = { queued: "你的想象，已经排好队", quoting: "正在准备这枚新印", generating: "印石正在慢慢成形", downloading: "正把它带到你的桌上", completed: "你的印，做好了", failed: "这次没能铸好" };
   statusTitle.textContent = titles[job.status];
   detail.textContent = job.status === "queued" && job.queuePosition > 0 ? `前面还有 ${Math.max(0, job.queuePosition - 1)} 个等待中的任务。`
@@ -237,7 +270,7 @@ async function api(path: string, init: RequestInit = {}): Promise<Job> {
   const controller = new AbortController(); requestController = controller;
   const timeout = setTimeout(() => controller.abort(), 25000);
   try {
-    const response = await fetch(path, { ...init, signal: controller.signal, cache: "no-store" });
+    const response = await fetch(path, { ...init, signal: controller.signal, cache: "no-store", mode: "same-origin", redirect: "error" });
     const data = await response.json();
     if (!response.ok) throw new APIError(typeof data?.error?.message === "string" ? data.error.message : "暂时没能连接造印机。", response.status);
     if (!data || typeof data.id !== "string" || !/^[a-f0-9]{32}$/.test(data.id)
@@ -253,10 +286,88 @@ async function persist() {
   catch { error("浏览器暂时无法保存这次进度。铸造完成前请保持页面打开。"); }
 }
 
+async function complete(seal: SealDef) {
+  pending = undefined;
+  await clearPending().catch(() => {});
+  refreshForm();
+  defs = mergeSeals(defs, [seal]);
+  try { collect(seal); renderCollection(); }
+  catch { error("印做好了，但浏览器没有保存印集。请稍后再点一次收藏。"); }
+  await showSeal(seal, "online", true);
+}
+
+const importGlb = $<HTMLInputElement>("import-glb");
+importGlb.addEventListener("change", async () => {
+  const file = importGlb.files?.[0], draft = pending;
+  if (!file || !draft?.direct?.taskId) return;
+  try {
+    if (file.size > 128 * 1024 * 1024) throw new Error();
+    const seal = await storeGlb(draft, await file.arrayBuffer());
+    if (draft !== pending) return;
+    operation++; requestController?.abort(); clearError();
+    $("download-model").hidden = true;
+    status.hidden = true; isWaiting = false;
+    await complete(seal);
+  } catch { error("无法导入，请选择此次生成的 GLB 文件（128 MB 以内）。"); }
+  finally { importGlb.value = ""; }
+});
+
+$("leave-task").addEventListener("click", async () => {
+  if (!pending?.direct || !confirm("停止在本页跟踪任务？已提交的任务可能仍在计费，请先核对 Aholo 记录。")) return;
+  operation++; requestController?.abort(); pending = undefined;
+  await clearPending().catch(() => {});
+  status.hidden = true; $("download-model").hidden = true;
+  clearError(); refreshForm();
+});
+
+async function runDirect(draft: Pending, token: number) {
+  if (!temporaryKey) {
+    error("请填写原来的 Aholo Lux3D API Key，继续查询已提交的任务。", () => $("open-key").click(), "填写 API Key");
+    return;
+  }
+  const controller = new AbortController();
+  requestController = controller;
+  const update = (phase: Job["status"]) => {
+    if (token !== operation) return;
+    taskUI({ status: phase, elapsedSeconds: Math.floor((Date.now() - draft.started) / 1000),
+      estimatedSeconds: draft.photo ? 60 : 240, queuePosition: 0 });
+  };
+  try {
+    const seal = await generate(draft, temporaryKey, controller.signal, update, persist);
+    if (token !== operation) return;
+    update("completed");
+    await complete(seal);
+  } catch (e) {
+    if (token !== operation) return;
+    const direct = draft.direct!;
+    const known = Boolean(direct.taskId) && !direct.failed;
+    const uncertain = direct.submitted && !known && !(e instanceof LuxError);
+    isWaiting = false;
+    $("busy-track").hidden = true;
+    status.hidden = true;
+    if (!known && !uncertain) { pending = undefined; await clearPending().catch(() => {}); }
+    if (e instanceof ModelDownloadError) {
+      $<HTMLAnchorElement>("model-link").href = e.url;
+      $("download-model").hidden = false;
+    }
+    refreshForm();
+    const text = uncertain ? "创建结果尚未确认，已停止自动提交。请先核对 Aholo 任务，避免重复扣费。"
+      : e instanceof LuxError ? e.message : known ? "下载或查询中断。继续查询会复用原任务。"
+      : "未能连接 Aholo 或加载盲文字表，尚未提交生成任务。";
+    error(text, known ? () => void runPending() : undefined);
+    say(text);
+  } finally { if (requestController === controller) requestController = undefined; }
+}
+
 async function runPending() {
   if (!pending || offline()) return;
   const token = ++operation, draft = pending;
   requestController?.abort(); clearError(); refreshForm();
+  $("download-model").hidden = true;
+  if (draft.direct) { await runDirect(draft, token); return; }
+  if (staticDemo) {
+    error("此任务由本地造印服务创建，请在原来的服务上继续查询。"); return;
+  }
   if (!current || !isWaiting) {
     selection++; stage?.busy(); current = undefined; ready = false; moving = false; refreshActions();
     badge.textContent = "铸造中"; badge.dataset.source = "online";
@@ -267,10 +378,7 @@ async function runPending() {
     if (token !== operation || offline()) return true;
     taskUI(job);
     if (job.status === "completed" && job.seal) {
-      pending = undefined; await clearPending().catch(() => {}); refreshForm();
-      defs = mergeSeals(defs, [job.seal]);
-      try { collect(job.seal); renderCollection(); } catch { error("印做好了，但浏览器没有保存印集。请稍后再点一次收藏。"); }
-      await showSeal(job.seal, "online", true); return true;
+      await complete(job.seal); return true;
     }
     if (job.status === "failed") {
       pending = undefined; await clearPending().catch(() => {}); refreshForm();
@@ -289,7 +397,7 @@ async function runPending() {
       } else { headers["Content-Type"] = "application/json"; body = JSON.stringify({ label: draft.label, why: draft.why, real: draft.real, prompt: draft.prompt }); }
       const job = await api("/api/seals", { method: "POST", headers, body });
       if (token !== operation) return;
-      draft.id = job.id; await persist();
+      draft.id = job.id; await persist(); refreshForm();
       if (await accept(job)) return;
     }
     while (token === operation && !offline()) {
@@ -316,21 +424,27 @@ form.addEventListener("submit", (event) => {
   }
   const file = photo.files?.[0] ?? selectedPhoto;
   if (mode === "photo" && !file) { error("请先选择一张照片。"); photo.focus(); return; }
-  pending = { key: crypto.randomUUID(), label: name.value.trim(), why: why.value,
+  if (staticDemo && !temporaryKey) { $("open-key").click(); return; }
+  if (temporaryKey && !confirm(`将${mode === "photo" ? "照片" : "文字描述"}发送给 Aholo Lux3D，生成「${name.value.trim()}」将消耗当前账号积分。确认生成？`)) return;
+  pending = { key: crypto.randomUUID(), direct: temporaryKey ? { cells: "" } : undefined,
+    label: name.value.trim(), why: why.value,
     real: real.value.trim() || "真实尺寸待补充", started: Date.now(),
     ...(mode === "photo" ? { photo: file } : { prompt: `${name.value.trim()}。${prompt.value.trim()}。写实风格，完整物件，白色背景，不带底座。` }) };
   refreshForm();
-  void persist().then(() => runPending());
+  if (pending.direct) void runPending();
+  else void persist().then(() => runPending());
 });
 
 function availability() {
   operation++; requestController?.abort();
   const url = new URL(location.href);
-  if (toggle.checked) url.searchParams.set("offline", "1"); else url.searchParams.delete("offline");
+  if (toggle.checked || staticDemo) url.searchParams.set("offline", toggle.checked ? "1" : "0");
+  else url.searchParams.delete("offline");
+  if (offline() && !pending) inputMode("text");
   history.replaceState(null, "", url);
   refreshForm();
   if (offline()) {
-    if (pending) { isWaiting = false; detail.textContent = "任务进度已留好，联网后可以继续查询。现在可以先摸摸已备好的印。"; $("busy-track").hidden = true; }
+    if (pending) { isWaiting = false; $("leave-task").hidden = !pending.direct; detail.textContent = "任务进度已留好，联网后可以继续查询。现在可以先摸摸已备好的印。"; $("busy-track").hidden = true; }
     say("已进入离线体验。选择大象、蓝鲸或甬钟，不会启动在线生成。");
   } else if (pending) void runPending();
 }
@@ -340,9 +454,9 @@ window.addEventListener("offline", availability); window.addEventListener("onlin
 $("prepare-offline").addEventListener("click", () => {
   const button = $<HTMLButtonElement>("prepare-offline");
   if (!navigator.onLine) { $("offline-status").textContent = "准备时需要联网。已经备好的印仍然可以使用。"; return; }
-  button.disabled = true; $("offline-status").textContent = "正在备好三枚印，请保持页面打开……";
+  button.disabled = true; $("offline-status").textContent = "正在保存八枚印章和展厅资源，请保持页面打开……";
   void prepareOffline(defs, entries, (done, total) => { $("offline-status").textContent = `正在保存离线内容 ${done} / ${total}，请稍等。`; })
-    .then(() => { $("offline-status").textContent = "已备好大象、蓝鲸和甬钟。断网或刷新页面，都可以继续体验。"; button.textContent = "重新准备离线体验 ↻"; say("三枚离线印已备好，断网后也能继续。"); })
+    .then(() => { $("offline-status").textContent = "已备好大象、蓝鲸等八枚印章和展厅页面。断网后也能继续体验。"; button.textContent = "重新准备离线体验 ↻"; say("八枚离线印已备好，断网后也能继续。"); })
     .catch((exception: Error) => { $("offline-status").textContent = exception.message; })
     .finally(() => { button.disabled = false; });
 });
@@ -353,14 +467,18 @@ async function boot() {
   entries = Array.isArray(cache) ? cache.filter((e): e is CacheEntry => e && typeof e.name === "string" && Array.isArray(e.aliases) && e.aliases.every((s: unknown) => typeof s === "string")) : [];
   for (const entry of entries.filter((e) => e.offline)) {
     const def = defs.find((s) => s.name === entry.name); if (!def) continue;
-    const button = document.createElement("button"); button.type = "button"; button.textContent = def.label;
+    const button = document.createElement("button"); button.type = "button"; button.dataset.seal = def.name;
+    const thumb = new Image(); thumb.src = "previews/" + def.name + ".webp"; thumb.alt = "";
+    button.append(thumb, def.label);
     button.addEventListener("click", () => { clearError(); void showSeal(def, "cache", true); });
     $("quick-picks").append(button);
   }
   renderCollection(); refreshForm();
-  if (defs.length) void showSeal(defs.find((d) => d.name === "elephant") ?? defs[0]);
+  const elephant = defs.find(d => d.name === "elephant");
+  const available = elephant ? [...defs, ...materialVariants(elephant)] : defs;
+  if (defs.length) void showSeal(available.find(d => d.name === params.get("seal")) ?? defs[0]);
   else error("印章清单暂时没有加载好，请联网刷新页面。");
-  void offlineReady().then((saved) => { if (saved) $("offline-status").textContent = "三枚离线印已备好。断网后仍可以刷新页面，继续翻面和拓印。"; }).catch(() => {});
+  void offlineReady().then((saved) => { if (saved) $("offline-status").textContent = "八枚离线印已备好。断网后仍可以刷新页面，继续翻面和拓印。"; }).catch(() => {});
   try { pending = await loadPending(); } catch { /* current-session use still works without IndexedDB */ }
   if (pending) {
     const p = pending;

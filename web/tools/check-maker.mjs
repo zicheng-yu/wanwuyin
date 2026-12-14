@@ -53,7 +53,7 @@ try {
   await page.locator("#prepare-offline").click();
   await page.waitForFunction(() => /已备好大象|有些内容|准备时间/.test(document.getElementById("offline-status").textContent), null, { timeout: 120000 });
   assert.match(await page.locator("#offline-status").textContent(), /已备好大象/);
-  pass("offline pack prepared with page modules and three real GLBs");
+  pass("offline pack prepared with page modules and all exhibition GLBs");
   await context.setOffline(true);
   await page.reload({ waitUntil: "domcontentloaded" }); await ready(page);
   for (const label of ["大象", "蓝鲸", "甬钟"]) await imprint(page, label);
@@ -127,7 +127,7 @@ try {
   pass("lost POST response, stable idempotency key, reload/resume and offline interruption");
 
   active = "photo"; release = false; dropFirst = true;
-  await work.locator("#mode-photo").click();
+  await work.locator("#photo-tab").click();
   const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6oYQAAAAASUVORK5CYII=", "base64");
   await work.locator("#photo").setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: image });
   await work.locator("#seal-name").fill("测试甬钟");
@@ -144,7 +144,7 @@ try {
   pass("photo FormData and Blob survive a lost response and a page reload");
 
   active = "failure"; release = false; dropFirst = false;
-  await work.locator("#mode-text").click(); await work.locator("#prompt").fill("一座冰川"); await work.locator("#seal-name").fill("冰川");
+  await work.locator("#text-tab").click(); await work.locator("#prompt").fill("一座冰川"); await work.locator("#seal-name").fill("冰川");
   await work.locator("#submit-seal").click();
   await work.locator("#message").filter({ hasText: "报价超过单次积分上限" }).waitFor();
   assert.equal(await work.locator("#input-fields").isDisabled(), false);

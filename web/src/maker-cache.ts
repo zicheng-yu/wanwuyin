@@ -1,4 +1,5 @@
 import type { SealDef } from "./seal-geo";
+declare const __WANWUYIN_STATIC__: boolean;
 
 export type CacheEntry = { name: string; aliases: string[]; offline?: boolean };
 
@@ -43,6 +44,7 @@ export async function loadCatalog(): Promise<SealDef[]> {
   const read = async (url: string) => {
     try { const r = await fetch(url); return r.ok ? await r.json() : []; } catch { return []; }
   };
-  const [curated, generated] = await Promise.all([read("seals.json"), read("generated.json")]);
+  const published = typeof __WANWUYIN_STATIC__ !== "undefined" && __WANWUYIN_STATIC__;
+  const [curated, generated] = await Promise.all([read("seals.json"), published ? [] : read("generated.json")]);
   return mergeSeals(curated, generated);
 }

@@ -2,10 +2,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { cachedSeal, mergeSeals, normalizeLabel, validSeal } from "../src/maker-cache.ts";
+import { labelTranslator } from "../src/braille.ts";
 
 const defs = JSON.parse(readFileSync(new URL("../public/seals.json", import.meta.url), "utf8"));
 const entries = JSON.parse(readFileSync(new URL("../public/seal-cache.json", import.meta.url), "utf8"));
+
+test("Chinese name translation matches the exhibition and handles phrase readings", () => {
+  const translate = labelTranslator(gunzipSync(readFileSync(new URL("../public/braille/zhcn-cbs.ctb.gz", import.meta.url))).toString());
+  for (const def of defs) assert.equal(translate(def.label), def.cells);
+  assert.equal(translate("长颈鹿"), "⠟⠦⠛⠡⠄⠇⠥");
+  assert.equal(translate("恐龙2"), undefined);
+});
 
 test("all eight cached objects resolve with natural-language names and aliases", () => {
   for (const entry of entries) for (const alias of entry.aliases) {
@@ -33,8 +42,11 @@ test("generated and collected seals merge by id and preserve refreshed metadata"
   const merged = mergeSeals(defs, [newer], [null, {}]);
   assert.equal(merged.length, defs.length); assert.equal(merged[0].real, "测试更新");
 });
-test("offline pack contains at least three distinct existing GLBs and reuses paid assets", () => {
+test("offline pack covers the full exhibition with local GLBs and shelf previews", () => {
   const offline = entries.filter((entry) => entry.offline).map((entry) => defs.find((d) => d.name === entry.name));
-  assert.equal(offline.length, 3); assert.equal(new Set(offline.map((d) => d.glb)).size, 3);
-  for (const def of offline) assert.ok(readFileSync(new URL(`../public/${def.glb}`, import.meta.url)).length > 12);
+  assert.equal(offline.length, 8); assert.equal(new Set(offline.map((d) => d.glb)).size, 8);
+  for (const def of offline) {
+    assert.ok(readFileSync(new URL(`../public/${def.glb}`, import.meta.url)).length > 12);
+    assert.ok(readFileSync(new URL(`../public/previews/${def.name}.webp`, import.meta.url)).length > 1000);
+  }
 });

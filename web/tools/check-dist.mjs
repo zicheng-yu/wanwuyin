@@ -33,8 +33,12 @@ if (!index.includes("seal.html?view=set") || !index.includes("materials=1") || !
 }
 if (!rels.includes("objects/yongzhong/seal.glb")) fail.push("missing slim yongzhong seal.glb");
 if (rels.includes("objects/yongzhong/model.glb")) fail.push("full-size yongzhong model.glb was shipped");
-const sealHtml = readFileSync(join(dist, "seal.html"), "utf8");
-if (!sealHtml.includes("/wanwuyin/")) fail.push("seal.html is missing the /wanwuyin/ base");
+for (const page of ["index", "maker", "seal"]) {
+  const markup = readFileSync(join(dist, page + ".html"), "utf8");
+  if (!markup.includes('src="./assets/') || !markup.includes('href="index.html"'))
+    fail.push(page + ".html needs portable asset and home links");
+}
+if (!rels.includes("braille/zhcn-cbs.ctb.gz")) fail.push("missing Chinese braille table");
 const seals = JSON.parse(readFileSync(join(dist, "seals.json"), "utf8"));
 for (const seal of seals) if (!rels.includes(seal.glb)) fail.push(`missing ${seal.glb}`);
 if (fail.length) {
